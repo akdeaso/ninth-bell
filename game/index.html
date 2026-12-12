@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Ninth Bell — a tolling deckbuilder</title>
+<style>
+  :root{
+    --ink:#0a101d; --ink2:#101a2e; --panel:#16233c; --panel2:#1c2d4d;
+    --gold:#e8b34b; --gold2:#ffd97a; --bronze:#b07a2e; --parch:#f3e5c3;
+    --parch2:#e6d3a3; --red:#d9534f; --blue:#4f8fd9; --violet:#9b6dd6;
+    --teal:#39c2a5; --text:#eef2fb; --muted:#a9b8d4; --line:#33476e;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{
+    font-family:Georgia,'Times New Roman',serif; color:var(--text); overflow:hidden;
+    background:
+      radial-gradient(1100px 520px at 50% -10%, #27406e 0%, transparent 60%),
+      radial-gradient(800px 500px at 85% 110%, #3a2a12 0%, transparent 55%),
+      linear-gradient(180deg,#0d1626 0%, var(--ink) 70%);
+  }
+  #app{position:relative; width:1280px; height:800px; margin:0 auto; overflow:hidden}
+  @media (max-width:1279px){ #app{transform-origin:top left} }
+  .stars{position:absolute; inset:0; pointer-events:none; opacity:.55}
+  .tower{position:absolute; bottom:0; pointer-events:none; opacity:.5}
+  button{font-family:inherit; cursor:pointer}
+  .topbar{
+    position:absolute; top:0; left:0; right:0; height:52px; z-index:30;
+    display:flex; align-items:center; gap:10px; padding:0 12px;
+    background:linear-gradient(180deg,rgba(10,16,29,.95),rgba(10,16,29,.82));
+    border-bottom:2px solid var(--bronze); font-size:17px;
+  }
+  .topbar .brand{font-size:18px; white-space:nowrap; letter-spacing:.14em; color:var(--gold2); font-weight:bold}
+  .pill{background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:4px 12px; white-space:nowrap}
+  .pill b{color:var(--gold2)}
+  .hpbar{width:140px; height:16px; background:#2a1220; border:1px solid #6e3346; border-radius:8px; overflow:hidden; position:relative}
+  .hpbar i{display:block; height:100%; background:linear-gradient(90deg,#c73e4e,#e86a5e)}
+  .hpbar span{position:absolute; inset:0; text-align:center; font-size:12px; line-height:15px; font-weight:bold; text-shadow:0 1px 2px #000}
+  .iconbtn{white-space:nowrap; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:5px 11px; font-size:15px}
+  .iconbtn:hover{border-color:var(--gold); color:var(--gold2)}
+  .spacer{flex:1}
+  .relicrow{display:flex; gap:5px}
+  .relic{width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-size:18px;
+    background:radial-gradient(circle at 35% 30%,#ffe9a8,var(--bronze)); border:2px solid #6e4d16; color:#3a2805}
+  /* ---------- combat layout ---------- */
+  .stage{position:absolute; top:52px; left:0; right:0; bottom:238px}
+  .hero-col{position:absolute; left:14px; top:8px; width:196px; z-index:5}
+  .hero-card{background:linear-gradient(180deg,rgba(28,45,77,.92),rgba(16,26,46,.92));
+    border:1px solid var(--line); border-radius:14px; padding:8px 10px; text-align:center}
+  .hero-name{font-size:19px; color:var(--gold2); letter-spacing:.06em}
+  .hero-sub{font-size:12.5px; color:var(--muted); font-style:italic}
+  .statusrow{display:flex; flex-wrap:wrap; gap:4px; justify-content:center; margin-top:5px; min-height:22px}
+  .chip{font-size:12.5px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); background:#0e1830}
+  .chip.block{color:#bcd8ff; border-color:var(--blue)}
+  .chip.buff{color:#ffe9a8; border-color:var(--bronze)}
+  .chip.debuff{color:#ffb3ab; border-color:#8a3b3b}
+  .minimap{margin-top:9px; background:rgba(13,22,38,.9); border:1px solid var(--line); border-radius:14px; padding:7px 8px 4px}
+  .minimap h4{font-size:11.5px; letter-spacing:.16em; color:var(--muted); text-align:center; font-weight:normal}
+  .enemies{position:absolute; left:230px; right:16px; top:6px; bottom:0;
+    display:flex; align-items:flex-end; justify-content:center; gap:26px; padding-bottom:118px}
+  .enemy{width:252px; text-align:center; position:relative; transition:transform .15s}
+  .enemy.boss{width:340px}
+  .enemy.targetable{cursor:pointer}
+  .enemy.targetable:hover{transform:translateY(-4px)}
+  .enemy.targetable .enemy-art{filter:drop-shadow(0 0 14px rgba(255,90,80,.85))}
+  .intent{display:inline-block; margin-bottom:2px; padding:5px 14px; border-radius:999px; font-size:17px; font-weight:bold;
+    background:linear-gradient(180deg,#5e1f24,#3d1419); border:2px solid #e86a5e; color:#ffd9d2;
+    box-shadow:0 3px 10px rgba(0,0,0,.5)}
+  .intent.calm{background:linear-gradient(180deg,#173d33,#0f2a23); border-color:var(--teal); color:#c9f5e8}
+  .intent.buff{background:linear-gradient(180deg,#4a3510,#32230a); border-color:var(--gold); color:#ffe9a8}
+  .enemy-name{font-size:21px; letter-spacing:.04em; text-shadow:0 2px 6px #000}
+  .enemy .hpbar{width:210px; margin:4px auto 0}
+  .enemy.boss .hpbar{width:290px}
+  .ground{position:absolute; left:220px; right:10px; bottom:96px; height:26px; border-radius:50%;
+    background:radial-gradient(ellipse at center,rgba(232,179,75,.22),transparent 68%)}
+  .floatnum{position:absolute; font-size:40px; font-weight:bold; color:#ffd97a; text-shadow:0 2px 0 #7a4d08,0 4px 12px #000;
+    pointer-events:none; z-index:20; animation:floatup 1.15s ease-out forwards}
+  .floatnum.hurt{color:#ff8a7a; text-shadow:0 2px 0 #6e1a12,0 4px 12px #000}
+  .floatnum.blockn{color:#bcd8ff; text-shadow:0 2px 0 #1c3d6e,0 4px 12px #000}
+  @keyframes floatup{0%{transform:translateY(8px) scale(.8); opacity:0}18%{opacity:1; transform:translateY(0) scale(1.12)}
+    100%{transform:translateY(-64px) scale(1); opacity:0}}
+  .shake{animation:shake .35s}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}60%{transform:translateX(6px)}}
+  /* echo queue */
+  .echo-strip{position:absolute; left:230px; right:16px; bottom:14px; z-index:6;
+    display:flex; align-items:center; gap:9px; padding:8px 14px; border-radius:14px;
+    background:linear-gradient(90deg,rgba(58,42,18,.92),rgba(28,45,77,.88));
+    border:1px solid var(--bronze)}
+  .echo-strip .echo-title{font-size:14px; letter-spacing:.12em; color:var(--gold2); white-space:nowrap; line-height:1.25}
+  .echo-chip{display:flex; align-items:center; gap:7px; background:rgba(10,16,29,.75); border:1px dashed var(--gold);
+    border-radius:10px; padding:5px 11px; font-size:16px; white-space:nowrap}
+  .echo-chip b{color:var(--gold2)}
+  .echo-empty{color:var(--muted); font-style:italic; font-size:15px}
+  .combat-log{position:absolute; left:230px; top:2px; right:16px; text-align:center; z-index:4;
+    font-size:18px; font-style:italic; color:#ffe9a8; text-shadow:0 2px 6px #000; pointer-events:none}
+  /* ---------- hand ---------- */
+  .hand-zone{position:absolute; left:0; right:0; bottom:0; height:238px; z-index:10;
+    background:linear-gradient(180deg,transparent,rgba(6,10,18,.88) 34%)}
+  .energy{position:absolute; left:26px; bottom:52px; text-align:center; z-index:12}
+  .energy-orb{width:96px; height:96px; border-radius:50%; display:grid; place-items:center;
+    font-size:40px; font-weight:bold; color:#2a1c04;
+    background:radial-gradient(circle at 34% 28%,#fff3c4,var(--gold) 55%,var(--bronze));
+    border:4px solid #6e4d16; box-shadow:0 0 26px rgba(232,179,75,.55)}
+  .energy small{display:block; margin-top:5px; letter-spacing:.22em; color:var(--gold2); font-size:12px}
+  .pile{position:absolute; bottom:26px; width:82px; text-align:center; z-index:12}
+  .pile .pile-card{height:104px; border-radius:10px; display:grid; place-items:center; font-size:34px;
+    background:repeating-linear-gradient(45deg,#22355c 0 8px,#1a2a4a 8px 16px);
+    border:2px solid var(--gold); color:var(--gold2); box-shadow:4px 4px 0 rgba(0,0,0,.45)}
+  .pile small{display:block; margin-top:5px; font-size:13px; color:var(--muted)}
+  .pile.draw{left:146px} .pile.discard{right:212px}
+  .pile.discard .pile-card{background:repeating-linear-gradient(-45deg,#3c2a4a 0 8px,#2c1f38 8px 16px); border-color:#7a5fa0; color:#cdb2ea}
+  .endturn{position:absolute; right:18px; bottom:78px; z-index:12; padding:17px 26px; border-radius:14px;
+    font-size:21px; font-weight:bold; letter-spacing:.05em; color:#2a1c04;
+    background:linear-gradient(180deg,var(--gold2),var(--gold)); border:3px solid #6e4d16;
+    box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  .endturn:hover{filter:brightness(1.08)}
+  .endturn small{display:block; font-size:11.5px; letter-spacing:.18em; font-weight:normal}
+  .hand{position:absolute; left:250px; right:310px; bottom:28px; height:222px;
+    display:flex; justify-content:center; align-items:flex-end}
+  .card{position:relative; width:152px; height:208px; flex:0 0 auto; margin:0 -13px;
+    border-radius:14px; padding:9px 10px 8px; color:#241a08; text-align:left;
+    background:linear-gradient(180deg,#fbf0d2,var(--parch) 55%,var(--parch2));
+    border:3px solid #8a6a2a; box-shadow:0 10px 22px rgba(0,0,0,.55);
+    transition:transform .14s, box-shadow .14s; transform-origin:50% 115%}
+  .card:hover{transform:translateY(-34px) rotate(0deg) scale(1.07)!important; z-index:40!important;
+    box-shadow:0 22px 34px rgba(0,0,0,.65)}
+  .card.selected{transform:translateY(-44px) scale(1.09)!important; z-index:41!important;
+    outline:4px solid #ff8a7a; box-shadow:0 0 30px rgba(255,110,90,.7)}
+  .card.unplayable{filter:grayscale(.55) brightness(.72)}
+  .card .cost{position:absolute; top:-11px; left:-11px; width:42px; height:42px; border-radius:50%;
+    display:grid; place-items:center; font-size:23px; font-weight:bold; color:#2a1c04;
+    background:radial-gradient(circle at 34% 28%,#fff3c4,var(--gold) 58%,var(--bronze));
+    border:3px solid #6e4d16; z-index:2}
+  .card .cname{font-size:17.5px; font-weight:bold; line-height:1.08; min-height:38px; padding-left:22px}
+  .card .ctype{font-size:11px; letter-spacing:.2em; text-transform:uppercase; margin:2px 0 6px; font-weight:bold}
+  .card.attack .ctype{color:#a02c26} .card.skill .ctype{color:#245a96} .card.power .ctype{color:#5f3d96}
+  .card.attack{border-color:#a02c26} .card.skill{border-color:#245a96} .card.power{border-color:#5f3d96}
+  .card .cart{height:50px; border-radius:9px; display:grid; place-items:center; font-size:40px;
+    background:radial-gradient(circle at 50% 38%,#31497a,#16233c); border:1px solid #8a6a2a}
+  .card.attack .cart{background:radial-gradient(circle at 50% 38%,#7a2e2a,#33141a)}
+  .card.power .cart{background:radial-gradient(circle at 50% 38%,#54357e,#241636)}
+  .card .ctext{font-size:13.5px; line-height:1.24; margin-top:6px}
+  .card .ctext b{color:#7a4d08}
+  .card .toll{position:absolute; left:9px; right:9px; bottom:7px; font-size:11.5px; font-style:italic;
+    color:#6e4d16; border-top:1px dashed #b08d45; padding-top:4px}
+  .card .keyhint{position:absolute; top:6px; right:9px; font-size:11px; color:#8a6a2a; border:1px solid #c9ab63;
+    border-radius:4px; padding:0 5px}
+  /* ---------- screens ---------- */
+  .screen{position:absolute; inset:52px 0 0; z-index:8; display:flex; flex-direction:column; align-items:center}
+  .screen h1{font-size:74px; letter-spacing:.1em; color:var(--gold2); text-shadow:0 4px 0 #6e4d16,0 10px 34px #000; margin-top:26px}
+  .screen h2{font-size:40px; color:var(--gold2); letter-spacing:.06em; text-shadow:0 3px 14px #000}
+  .tagline{font-size:23px; font-style:italic; color:#ffe9a8; margin-top:6px; text-shadow:0 2px 8px #000}
+  .rule-card{margin-top:20px; max-width:760px; background:rgba(16,26,46,.92); border:1px solid var(--bronze);
+    border-radius:16px; padding:16px 24px; font-size:18px; line-height:1.5; text-align:center}
+  .rule-card b{color:var(--gold2)}
+  .bigbtn{margin-top:22px; padding:16px 44px; font-size:25px; font-weight:bold; letter-spacing:.06em;
+    color:#2a1c04; background:linear-gradient(180deg,var(--gold2),var(--gold));
+    border:3px solid #6e4d16; border-radius:16px; box-shadow:0 10px 26px rgba(0,0,0,.55)}
+  .bigbtn:hover{filter:brightness(1.09)}
+  .controls-hint{margin-top:16px; color:var(--muted); font-size:15.5px}
+  .choice-row{display:flex; gap:26px; margin-top:26px; align-items:flex-start}
+  .choice-row .card{margin:0; width:196px; height:272px; padding:13px 14px}
+  .choice-row .card .cname{font-size:21px; min-height:46px}
+  .choice-row .card .cart{height:86px; font-size:54px}
+  .choice-row .card .ctext{font-size:17px}
+  .choice-row .card:hover{transform:translateY(-12px) scale(1.04)!important}
+  .panel{background:rgba(16,26,46,.94); border:1px solid var(--line); border-radius:18px; padding:22px 28px}
+  .optbtn{display:block; width:560px; margin:12px auto 0; padding:15px 20px; font-size:19px; text-align:left;
+    color:var(--text); background:var(--panel2); border:1px solid var(--line); border-radius:13px; line-height:1.4}
+  .optbtn:hover{border-color:var(--gold)}
+  .optbtn b{color:var(--gold2)}
+  .optbtn:disabled{opacity:.45; cursor:default}
+  .map-wrap{position:absolute; inset:52px 0 0; display:flex}
+  .map-side{width:300px; padding:22px 20px; background:rgba(10,16,29,.72); border-right:1px solid var(--line)}
+  .map-side h2{font-size:31px; color:var(--gold2); line-height:1.2}
+  .map-side p{color:var(--muted); font-size:16.5px; line-height:1.5; margin-top:10px}
+  .legend{margin-top:16px; font-size:16.5px; line-height:1.95}
+  .map-field{flex:1; position:relative}
+  .map-node{position:absolute; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%;
+    display:grid; place-items:center; font-size:22px; z-index:3;
+    background:radial-gradient(circle at 35% 30%,#2c4470,#16233c); border:2px solid var(--line); color:var(--text)}
+  .map-node.done{opacity:.42; border-color:var(--bronze)}
+  .map-node.current{border-color:var(--gold2); box-shadow:0 0 20px rgba(255,217,122,.8); background:radial-gradient(circle at 35% 30%,#ffe9a8,var(--bronze)); color:#2a1c04}
+  .map-node.open{border-color:var(--gold); cursor:pointer; animation:pulse 1.5s infinite}
+  .map-node.open:hover{transform:scale(1.14)}
+  .map-node.boss{width:64px; height:64px; margin:-32px 0 0 -32px; font-size:36px; border-color:#e86a5e;
+    background:radial-gradient(circle at 35% 30%,#5e2430,#2a1016)}
+  @keyframes pulse{0%,100%{box-shadow:0 0 4px rgba(232,179,75,.4)}50%{box-shadow:0 0 20px rgba(232,179,75,.95)}}
+  .overlay{position:absolute; inset:0; z-index:60; background:rgba(5,8,15,.86);
+    display:flex; flex-direction:column; align-items:center; padding:70px 40px 30px; overflow:hidden}
+  .deck-grid{display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin-top:20px; max-width:1120px}
+  .deck-grid .card{margin:0; width:138px; height:190px}
+  .deck-grid .card .cname{font-size:15px; min-height:33px}
+  .deck-grid .card .cart{height:48px; font-size:31px}
+  .deck-grid .card .ctext{font-size:12.5px}
+  .stats-row{display:flex; gap:16px; margin-top:22px}
+  .stat{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 22px; text-align:center}
+  .stat b{display:block; font-size:34px; color:var(--gold2)}
+  .stat span{font-size:13px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase}
+  .shop-grid{display:flex; gap:22px; margin-top:20px; align-items:flex-start}
+  .shop-item{text-align:center}
+  .price{margin-top:9px; font-size:19px; color:var(--gold2); font-weight:bold}
+  .price.cant{color:#ff8a7a}
+  body.shot *{animation:none!important; transition:none!important}
+  body.shot .floatnum{animation:none!important; opacity:1}
+</style>
+</head>
+<body>
+<div id="app" aria-label="The Ninth Bell, a roguelike deckbuilder game"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
